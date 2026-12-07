@@ -1,1 +1,50 @@
+name: Baixar Diário de Santa Maria
 
+on:
+  schedule:
+    # 10:00 UTC = 07:00 BRT (horário de Brasília)
+    - cron: "0 10 * * *"
+  workflow_dispatch:
+
+jobs:
+  download-jornal:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências e Chromium do Playwright
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          playwright install chromium
+
+      - name: Executar download da edição do dia
+        env:
+          DIARIOSM_USER: ${{ secrets.DIARIOSM_USER }}
+          DIARIOSM_PASS: ${{ secrets.DIARIOSM_PASS }}
+          HEADLESS: "true"
+          OUTPUT_DIR: "downloads"
+        run: python download_diariosm.py
+
+      - name: Salvar PDF como artefato da execução
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diariosm-pdf-${{ github.run_id }}
+          path: downloads/*.pdf
+          retention-days: 7
+
+      - name: Salvar captura de erro para diagnóstico
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-falha-${{ github.run_id }}
+          path: debug/
+          retention-days: 3
